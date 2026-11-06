@@ -17,3 +17,6 @@ Thumbs.db
 # Editor/IDE
 .vscode/
 .idea/
+
+# Local code reviews (/pipeline-review)
+reviews/

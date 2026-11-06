@@ -1,73 +1,42 @@
 #!/bin/bash
+# Per-chromosome clumps -> clump/loci_report.txt (CHR SNP P START STOP), where
+# START/STOP span the index SNP and all its SP2 (clumped) SNPs.
+# Usage: 02_make_loci_report.sh <phenotype> --sumstats-file=<filename>
 set -euo pipefail
 
-FINEMAP_ROOT="${FINEMAP_ROOT:?FINEMAP_ROOT must be set -- e.g. export FINEMAP_ROOT=/path/to/your/finemapping}"
-
-SUMSTATS_FILE=""
-POSITIONAL=()
 for arg in "$@"; do
   case "$arg" in
-    --sumstats-file=*) SUMSTATS_FILE="${arg#--sumstats-file=}" ;;
-    *) POSITIONAL+=("$arg") ;;
+    --sumstats-file=*) SUMSTATS_FILE="${arg#*=}" ;;
+    *) PHENO="$arg" ;;
   esac
 done
-set -- "${POSITIONAL[@]}"
-
-PHENO=${1:?"usage: 02_make_loci_report.sh <phenotype> --sumstats-file=<filename>"}
-SUMSTATS_FILE="${SUMSTATS_FILE:?--sumstats-file=<filename> is required -- your whole-genome sumstats file}"
-
-BASE=$FINEMAP_ROOT/$PHENO
-SUMSTATS=$BASE/$SUMSTATS_FILE
-# Fixed name, not prefix-based -- there's only ever one loci report per
-# phenotype directory, nothing left to disambiguate.
+BASE="${FINEMAP_ROOT:?set FINEMAP_ROOT}/${PHENO:?phenotype required}"
+SUMSTATS="$BASE/${SUMSTATS_FILE:?--sumstats-file required}"
 REPORT=$BASE/clump/loci_report.txt
 
 echo -e "CHR\tSNP\tP\tSTART\tSTOP" > "$REPORT"
-
 for CHR in $(seq 1 22); do
   CLUMP=$BASE/clump/chr${CHR}.clumps
-
   if [ ! -f "$CLUMP" ]; then
-    # plink2 doesn't write a .clumps file at all when nothing passes
-    # --clump-p1 (it prints "Warning: No significant --clump results.
-    # Skipping." instead of writing a header-only file). That's 0 loci,
-    # not a failure -- confirm via the .log, and only warn if there's no
-    # such confirmation (which would mean the job never got this far).
-    if grep -q "No significant --clump results" "$BASE/clump/chr${CHR}.log" 2>/dev/null; then
-      echo "chr$CHR: 0 genome-wide-significant loci, nothing to add to report"
-    else
-      echo "WARNING: $CLUMP missing and chr${CHR}.log doesn't confirm a clean 'no significant results' run -- check that chromosome's job log" >&2
-    fi
+    # plink2 writes no .clumps when nothing passes --clump-p1; only warn if the log doesn't say so.
+    grep -q "No significant --clump results" "$BASE/clump/chr${CHR}.log" 2>/dev/null \
+      || echo "WARNING: $CLUMP missing -- check that chromosome's job log" >&2
     continue
   fi
-
-  awk -v OFS='\t' '
-    NR==FNR {
-      if (FNR>1) bp[$2]=$3
-      next
-    }
-    FNR==1 { next }
-    NF==0 { next }
+  # BP lookup only from this chromosome, so an ID also present on another chromosome can't give a wrong position.
+  gzip -dcf "$SUMSTATS" | awk -v OFS='\t' -v c="$CHR" '
+    NR == FNR { k = $1; sub(/^[Cc][Hh][Rr]/, "", k); if (FNR > 1 && k == c) bp[$2] = $3; next }
+    FNR == 1 || NF == 0 { next }
     {
-      chr=$1; pos=$2; id=$3; p=$4; sp2=$11
-      start=pos; stop=pos
-      if (sp2 != "NONE" && sp2 != "." && sp2 != "") {
-        n=split(sp2, ids, ",")
-        for (i=1; i<=n; i++) {
-          other=ids[i]
-          if (other == ".") continue
-          if (other in bp) {
-            if (bp[other] < start) start=bp[other]
-            if (bp[other] > stop) stop=bp[other]
-          } else {
-            print "WARNING: BP not found for SP2 member " other " (chr " chr ")" > "/dev/stderr"
-          }
-        }
+      start = $2; stop = $2
+      n = split($11, ids, ",")   # SP2 column
+      for (i = 1; i <= n; i++) {
+        if (ids[i] == "." || ids[i] == "NONE") continue
+        if (!(ids[i] in bp)) { print "WARNING: no BP for SP2 SNP " ids[i] > "/dev/stderr"; continue }
+        if (bp[ids[i]] < start) start = bp[ids[i]]
+        if (bp[ids[i]] > stop)  stop  = bp[ids[i]]
       }
-      print chr, id, p, start, stop
-    }
-  ' "$SUMSTATS" "$CLUMP" >> "$REPORT"
+      print $1, $3, $4, start, stop
+    }' - "$CLUMP" >> "$REPORT"
 done
-
-echo "Wrote $REPORT"
-wc -l "$REPORT"
+echo "Wrote $REPORT ($(( $(wc -l < "$REPORT") - 1 )) loci)"
