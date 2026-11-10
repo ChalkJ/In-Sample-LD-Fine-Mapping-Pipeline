@@ -19,6 +19,6 @@ BASE="${FINEMAP_ROOT:?set FINEMAP_ROOT}/$PHENO"
 rc=0
 Rscript --vanilla "$SCRIPT_DIR/run_finemapping.R" "$@" || rc=$?
 mkdir -p "$BASE/logs"
-sbatch --job-name="${PHENO}-reports" --output="$BASE/logs/reports_%A.out" --error="$BASE/logs/reports_%A.err" \
+sbatch --export=ALL --job-name="${PHENO}-reports" --output="$BASE/logs/reports_%A.out" --error="$BASE/logs/reports_%A.err" \
   "$SCRIPT_DIR/06_generate_reports.sh" "$PHENO"
 exit $rc

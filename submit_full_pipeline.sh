@@ -7,7 +7,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# sbatch runs a spool copy of each script, so jobs find the repo through PIPELINE_DIR (inherited down the chain).
+# sbatch runs a spool copy of each script, so jobs find the repo through PIPELINE_DIR. Every sbatch call
+# passes --export=ALL because Snellius does not pass the environment to jobs by default.
 export PIPELINE_DIR="$SCRIPT_DIR"
 DATASET_CONFIG="$SCRIPT_DIR/datasets/ricopili_cross_bcs.sh"
 FINEMAP_CONFIG="$SCRIPT_DIR/finemap_config.R"
@@ -26,7 +27,7 @@ done
 LOGS="${FINEMAP_ROOT:?set FINEMAP_ROOT}/${PHENO:?phenotype required}/logs"
 SS="--sumstats-file=${SUMSTATS_FILE:?--sumstats-file required}"
 mkdir -p "$LOGS"
-sub() { local name=$1; shift; sbatch --parsable --job-name="$PHENO-$name" --output="$LOGS/${name}_%j.out" --error="$LOGS/${name}_%j.err" "$@"; }
+sub() { local name=$1; shift; sbatch --parsable --export=ALL --job-name="$PHENO-$name" --output="$LOGS/${name}_%j.out" --error="$LOGS/${name}_%j.err" "$@"; }
 
 SNPLIST=$(sub snplists "$SCRIPT_DIR/00_make_snplists.sh" "$PHENO" "$SS")
 QC=$(sub qc "$SCRIPT_DIR/qc_filter_sumstats.sh" "$PHENO" "$SS" "${QC_ARGS[@]}")
