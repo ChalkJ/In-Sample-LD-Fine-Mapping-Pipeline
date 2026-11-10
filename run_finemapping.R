@@ -31,7 +31,7 @@ dir.create(P$fmdir, showWarnings = FALSE)
 loci <- sort(sub("\\.snp\\.log$", "", list.files(P$lddir, pattern = "^[0-9]{3,}\\.snp\\.log$")))
 if (length(loci) == 0) stop("No loci in ", P$lddir)
 
-sumstats <- fread(P$sumstats)
+sumstats <- fread(cmd = paste("gzip -dc", shQuote(P$sumstats)))  # not fread(<.gz>): that needs R.utils
 sumstats[, zscore := log(OR) / SE]
 # Missing/zero/negative OR or SE gives a non-finite z; susie_rss would silently treat it as z = 0.
 cat("Dropping", sum(!is.finite(sumstats$zscore)), "SNPs with invalid OR/SE\n")
@@ -67,7 +67,7 @@ N_LOC <- sapply(loci, function(loc) {
 # LD + sumstats for a locus, aligned by SNP; a string (the reason) if unusable.
 load_locus <- function(loc) {
   snps <- readLines(file.path(P$lddir, paste0(loc, ".snp.log")))
-  LD <- tryCatch(as.matrix(fread(ld_file(loc), header = FALSE)), error = function(e) NULL, warning = function(w) NULL)
+  LD <- tryCatch(as.matrix(fread(cmd = paste("gzip -dc", shQuote(ld_file(loc))), header = FALSE)), error = function(e) NULL, warning = function(w) NULL)
   if (is.null(LD) || nrow(LD) != length(snps)) return("unreadable LD matrix, or it doesn't match snp.log")
   if (anyNA(LD)) return("LD matrix contains NA")
   dimnames(LD) <- list(snps, snps)

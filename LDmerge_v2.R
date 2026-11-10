@@ -38,7 +38,8 @@ W <- matrix(0, k, k)
 neffvec <- numeric(length(cohorts))
 for (i in seq_along(cohorts)) {
   ids <- fread(paste0(cohorts[i], "_", LOCUS, ".vcor1.vars"), header = FALSE)[[1]]
-  r   <- as.matrix(fread(matfiles[i], header = FALSE, na.strings = c("nan", "-nan", "NaN", "NA")))
+  # gzip -dc rather than fread's own .gz support, which needs R.utils (not on Snellius)
+  r   <- as.matrix(fread(cmd = paste("gzip -dc", shQuote(matfiles[i])), header = FALSE, na.strings = c("nan", "-nan", "NaN", "NA")))
   if (nrow(r) != length(ids) || ncol(r) != length(ids)) {
     stop(matfiles[i], " is ", nrow(r), "x", ncol(r), " but its .vars lists ", length(ids), " SNPs")
   }

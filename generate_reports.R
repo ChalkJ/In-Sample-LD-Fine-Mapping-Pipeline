@@ -13,7 +13,7 @@ dir.create(P$plotsdir, showWarnings = FALSE, recursive = TRUE)
 
 loci <- sort(sub("\\.snp\\.log$", "", list.files(P$lddir, pattern = "^[0-9]{3,}\\.snp\\.log$")))
 loci_input <- fread(file.path(P$datadir, "loci_input.txt"), col.names = c("id", "chr", "start", "end"))
-sumstats <- fread(P$sumstats)
+sumstats <- fread(cmd = paste("gzip -dc", shQuote(P$sumstats)))  # not fread(<.gz>): that needs R.utils
 sumstats[, zscore := log(OR) / SE]
 locus_summary <- if (file.exists(P$finemapping_summary)) fread(P$finemapping_summary, colClasses = list(character = "locus"))
 
@@ -99,7 +99,7 @@ ld_heatmap <- function(loc) {
   png <- file.path(P$plotsdir, paste0(loc, "_ld_heatmap.png"))
   ld  <- file.path(P$lddir, paste0(loc, ".ld.gz"))
   if (!needs_plot(png, ld)) return()
-  LD <- as.matrix(fread(ld, header = FALSE))
+  LD <- as.matrix(fread(cmd = paste("gzip -dc", shQuote(ld)), header = FALSE))
   pal <- colorRampPalette(c("#313695", "#74add1", "#ffffbf", "#f46d43", "#a50026"))(256)
   save_png(png, function(f) {
     grDevices::png(f, width = 900, height = 800, res = 120)
