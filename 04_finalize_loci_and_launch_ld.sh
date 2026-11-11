@@ -31,7 +31,7 @@ N_LOCI=$(wc -l < "$BASE/loci_input.txt")
 [ "$N_LOCI" -gt 0 ] || { echo "ERROR: no loci in $BASE/loci_input.txt" >&2; exit 1; }
 
 mkdir -p "$BASE/logs"
-LD_JOBID=$(sbatch --parsable --export=ALL --job-name="${PHENO}-ld" --array="1-${N_LOCI}%8" \
+LD_JOBID=$(sbatch --parsable --export=ALL --job-name="${PHENO}-ld" --array="1-${N_LOCI}%32" \
   --output="$BASE/logs/LD_%A_%a.out" --error="$BASE/logs/LD_%A_%a.err" \
   "$SCRIPT_DIR/run_ld_pipeline.sh" "$PHENO" "--dataset-config=$DATASET_CONFIG")
 # afterany: one failed LD task mustn't block fine-mapping; 05 reports loci without LD as failures.
