@@ -80,7 +80,7 @@ load_locus <- function(loc) {
 run_susie <- function(loc, dat, L, max_iter = 100) {
   fit <- tryCatch(susie_rss(z = dat$ss$zscore, R = dat$LD, n = N_LOC[[loc]], L = L, max_iter = max_iter,
                             estimate_residual_variance = CONFIG$susie$estimate_residual_variance,
-                            lambda = CONFIG$susie$lambda),
+                            lambda = CONFIG$susie$lambda, n_purity = Inf),  # purity from the whole CS, not a random 100-SNP sample (susieR default)
                   error = function(e) { fail(loc, paste("SuSiE:", conditionMessage(e))); NULL })
   if (is.null(fit)) return(NULL)
   fit$snp_ids  <- fit$snp <- dat$ss$SNP
