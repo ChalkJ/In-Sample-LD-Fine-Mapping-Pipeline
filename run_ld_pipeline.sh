@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --mem=4G
+#SBATCH --mem=8G
 #SBATCH --time=02:00:00
 #SBATCH --job-name=LD-dosage
 #SBATCH --output=logs/LD_dosage_%A_%a.out

@@ -58,7 +58,9 @@ otherwise. Outputs are written under temporary names and renamed when
 complete. Delete an output to force that step to rerun. Stage 03 never
 overwrites existing `loci_input.txt`/`chunk_lookup.txt` (they may be hand
 edited), but stops with an error if the clump report has changed since they
-were built.
+were built. To use your own locus list, put it in place as `loci_input.txt`
+(`id chr start stop`, tab-separated, no header) and delete `chunk_lookup.txt`:
+03 then only builds the chunk lookup, keeping your loci and numbering.
 
 ## Outputs (under `$FINEMAP_ROOT/<pheno>/`)
 

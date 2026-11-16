@@ -2,6 +2,7 @@
 # clump/loci_report.txt -> loci_input.txt (locus chr start stop, unpadded) and
 # chunk_lookup.txt (padded locus, then every dosage chunk the locus overlaps).
 # MHC loci (chr6:25-34 Mb) are dropped and overlapping loci merged first.
+# A loci_input.txt already in place (e.g. a vetted locus list) is used as is: only chunk_lookup.txt is built.
 # Usage: 03_make_chunk_lookup.sh <phenotype> [ref_cohort] [--dataset-config=<path>]
 set -euo pipefail
 
@@ -23,8 +24,6 @@ REPORT=$BASE/clump/loci_report.txt
 LOCI_OUT=$BASE/loci_input.txt
 CHUNK_OUT=$BASE/chunk_lookup.txt
 SRC_MD5=$BASE/loci_input.src.md5
-[ -s "$REPORT" ] || { echo "ERROR: $REPORT missing -- run 02 first" >&2; exit 1; }
-
 # Existing outputs are kept (they may be hand-edited), unless the clump report changed since.
 if [ -s "$LOCI_OUT" ] && [ -s "$CHUNK_OUT" ]; then
   if [ -s "$SRC_MD5" ] && [ "$(md5sum < "$REPORT")" != "$(cat "$SRC_MD5")" ]; then
@@ -41,15 +40,23 @@ ls "$(dataset_find_qc1_dir "$REF_COHORT")"/*.out.dosage.gz \
   | sed -nE "s#${DATASET_CHUNK_NAME_REGEX}#\1#p" | sort -u \
   | awk -F_ -v OFS='\t' '{ print substr($1, 4), $0, $2 + 0, $3 + 0 }' > "$CHUNKS"
 
-# MHC: extreme long-range LD makes LD very slow and the matrix badly conditioned, so it's excluded as is standard.
-# Overlapping loci are merged (keeping the lowest-P index SNP) so one signal isn't fine-mapped twice.
-tail -n +2 "$REPORT" | sort -k1,1n -k4,4n | awk -v OFS='\t' -v mhc="$BASE/clump/mhc_excluded_loci.txt" '
-  BEGIN { printf "" > mhc }
-  $1 == 6 && $4 <= 34000000 && $5 >= 25000000 { print > mhc; next }
-  chr != "" && $1 == chr && $4 <= stop { if ($5 > stop) stop = $5; if ($3 + 0 < p + 0) p = $3; next }
-  chr != "" { print ++n, chr, start, stop }
-  { chr = $1; p = $3; start = $4; stop = $5 }
-  END { if (chr != "") print ++n, chr, start, stop }' > "$LOCI_OUT"
+if [ -s "$LOCI_OUT" ]; then
+  echo "Using the supplied $LOCI_OUT ($(wc -l < "$LOCI_OUT") loci); not rebuilt from the clump report."
+  rm -f "$SRC_MD5"
+else
+  [ -s "$REPORT" ] || { echo "ERROR: $REPORT missing -- run 02 first" >&2; exit 1; }
+  # MHC: extreme long-range LD makes LD very slow and the matrix badly conditioned, so it's excluded as is standard.
+  # Overlapping loci are merged (keeping the lowest-P index SNP) so one signal isn't fine-mapped twice.
+  tail -n +2 "$REPORT" | sort -k1,1n -k4,4n | awk -v OFS='	' -v mhc="$BASE/clump/mhc_excluded_loci.txt" '
+    BEGIN { printf "" > mhc }
+    $1 == 6 && $4 <= 34000000 && $5 >= 25000000 { print > mhc; next }
+    chr != "" && $1 == chr && $4 <= stop { if ($5 > stop) stop = $5; if ($3 + 0 < p + 0) p = $3; next }
+    chr != "" { print ++n, chr, start, stop }
+    { chr = $1; p = $3; start = $4; stop = $5 }
+    END { if (chr != "") print ++n, chr, start, stop }' > "$LOCI_OUT"
+  md5sum < "$REPORT" > "$SRC_MD5"
+  echo "MHC loci excluded: $(wc -l < "$BASE/clump/mhc_excluded_loci.txt")"
+fi
 
 # Every chunk overlapping the locus window +-5 kb (run_ld_pipeline.sh pads narrow loci by 5 kb).
 awk 'NR == FNR { n[$1]++; s[$1, n[$1]] = $3 * 1e6; e[$1, n[$1]] = $4 * 1e6; lab[$1, n[$1]] = $2; next }
@@ -59,6 +66,5 @@ awk 'NR == FNR { n[$1]++; s[$1, n[$1]] = $3 * 1e6; e[$1, n[$1]] = $4 * 1e6; lab[
     if (line == sprintf("%03d", $1)) print "WARNING: locus " $1 " overlaps no dosage chunk" > "/dev/stderr"
     print line
   }' "$CHUNKS" "$LOCI_OUT" > "$CHUNK_OUT"
-md5sum < "$REPORT" > "$SRC_MD5"
 rm -f "$CHUNKS"
-echo "Wrote $LOCI_OUT and $CHUNK_OUT ($(wc -l < "$LOCI_OUT") loci); MHC loci excluded: $(wc -l < "$BASE/clump/mhc_excluded_loci.txt")"
+echo "Wrote $CHUNK_OUT ($(wc -l < "$LOCI_OUT") loci)"
