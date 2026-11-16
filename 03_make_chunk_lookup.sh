@@ -2,7 +2,7 @@
 # clump/loci_report.txt -> loci_input.txt (locus chr start stop, unpadded) and
 # chunk_lookup.txt (padded locus, then every dosage chunk the locus overlaps).
 # MHC loci (chr6:25-34 Mb) are dropped and overlapping loci merged first.
-# A loci_input.txt already in place (e.g. a vetted locus list) is used as is: only chunk_lookup.txt is built.
+# A loci_input.txt already in place (e.g. a vetted locus list) is kept, minus MHC loci, with its ids.
 # Usage: 03_make_chunk_lookup.sh <phenotype> [ref_cohort] [--dataset-config=<path>]
 set -euo pipefail
 
@@ -40,12 +40,17 @@ ls "$(dataset_find_qc1_dir "$REF_COHORT")"/*.out.dosage.gz \
   | sed -nE "s#${DATASET_CHUNK_NAME_REGEX}#\1#p" | sort -u \
   | awk -F_ -v OFS='\t' '{ print substr($1, 4), $0, $2 + 0, $3 + 0 }' > "$CHUNKS"
 
+# MHC (chr6:25-34 Mb): extreme long-range LD makes LD very slow and the matrix badly conditioned, so any
+# locus overlapping it is excluded, as is standard. Applies to supplied locus lists too (ids are kept).
+mkdir -p "$BASE/clump"
 if [ -s "$LOCI_OUT" ]; then
-  echo "Using the supplied $LOCI_OUT ($(wc -l < "$LOCI_OUT") loci); not rebuilt from the clump report."
+  awk -v mhc="$BASE/clump/mhc_excluded_loci.txt" 'BEGIN { printf "" > mhc }
+    $2 == 6 && $3 <= 34000000 && $4 >= 25000000 { print > mhc; next } { print }' "$LOCI_OUT" > "$LOCI_OUT.tmp"
+  mv "$LOCI_OUT.tmp" "$LOCI_OUT"
   rm -f "$SRC_MD5"
+  echo "Using the supplied $LOCI_OUT ($(wc -l < "$LOCI_OUT") loci); MHC loci excluded: $(wc -l < "$BASE/clump/mhc_excluded_loci.txt")"
 else
   [ -s "$REPORT" ] || { echo "ERROR: $REPORT missing -- run 02 first" >&2; exit 1; }
-  # MHC: extreme long-range LD makes LD very slow and the matrix badly conditioned, so it's excluded as is standard.
   # Overlapping loci are merged (keeping the lowest-P index SNP) so one signal isn't fine-mapped twice.
   tail -n +2 "$REPORT" | sort -k1,1n -k4,4n | awk -v OFS='	' -v mhc="$BASE/clump/mhc_excluded_loci.txt" '
     BEGIN { printf "" > mhc }
