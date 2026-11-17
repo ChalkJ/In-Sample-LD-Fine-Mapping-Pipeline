@@ -57,7 +57,7 @@ gzip -dc "$SUMSTATS" | awk -v c="$chr_num" -v s="$start" -v e="$end" \
 awk '{ print $1, $4 }' "$locus.bp" > "$locus.ref"
 cut -d' ' -f1 "$locus.bp" > "$locus.snplist"
 
-while read -r cohort; do
+while read -r cohort || [ -n "$cohort" ]; do  # also reads a last line with no newline
   [ -z "$cohort" ] && continue
   bash make_dataset_ld.sh "$cohort" "$locus" "$PLINK2" "$DATASET_CONFIG" "${chunks[@]}" \
     || echo "WARNING: make_dataset_ld.sh failed for $cohort"

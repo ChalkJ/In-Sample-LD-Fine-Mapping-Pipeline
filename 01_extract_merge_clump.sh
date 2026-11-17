@@ -41,7 +41,7 @@ fi
 
 MERGELIST=$WORKDIR/mergelist.txt
 : > "$MERGELIST"
-while read -r COHORT; do
+while read -r COHORT || [ -n "$COHORT" ]; do  # also reads a last line with no newline
   [ -z "$COHORT" ] && continue
   BED=$(dataset_find_cohort_bed "$COHORT" | head -1)
   if [ -z "$BED" ]; then
