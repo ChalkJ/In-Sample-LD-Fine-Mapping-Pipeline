@@ -71,7 +71,7 @@ Rscript --vanilla LDmerge_v2.R "$locus"
 # Copy as .tmp and rename with the matrix last, so a killed job never leaves outputs the skip check accepts.
 gzip -9 "$locus.ld"
 echo "$region" > "$locus.region"
-files=("$locus.snp.log" "$locus.samples.log" "$locus.dropped.log" "$locus.region" "$locus.ld.gz")
+files=("$locus.snp.log" "$locus.samples.log" "$locus.dropped.log" "$locus.pairs.log" "$locus.region" "$locus.ld.gz")
 for f in "${files[@]}"; do cp "$f" "$OUTDIR/$f.tmp"; done
 for f in "${files[@]}"; do mv "$OUTDIR/$f.tmp" "$OUTDIR/$f"; done
 echo "Locus $locus complete."

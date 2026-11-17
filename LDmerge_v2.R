@@ -2,7 +2,8 @@
 # matching cohorts by SNP ID. Pairs no cohort measured are never set to 0 (that would mean
 # "independent"): those SNPs are dropped and listed in <locus>.dropped.log.
 # Usage: Rscript LDmerge_v2.R <locus> [METAL|NCP]
-# Writes <locus>.ld (square, no header), .snp.log (SNP order), .samples.log, .dropped.log
+# Writes <locus>.ld (square, no header), .snp.log (SNP order), .samples.log, .dropped.log,
+# .pairs.log (how many SNP pairs every contributing cohort measured)
 suppressPackageStartupMessages(library(data.table))
 
 args         <- commandArgs(trailingOnly = TRUE)
@@ -35,6 +36,7 @@ neff_of <- function(cohort) {
 k <- length(SNP)
 S <- matrix(0, k, k)
 W <- matrix(0, k, k)
+NC <- matrix(0L, k, k)  # number of cohorts that measured each pair
 neffvec <- numeric(length(cohorts))
 for (i in seq_along(cohorts)) {
   ids <- fread(paste0(cohorts[i], "_", LOCUS, ".vcor1.vars"), header = FALSE)[[1]]
@@ -51,6 +53,7 @@ for (i in seq_along(cohorts)) {
   neffvec[i] <- neff_of(cohorts[i])
   S[idx, idx] <- S[idx, idx] + neffvec[i] * r
   W[idx, idx] <- W[idx, idx] + neffvec[i] * ok
+  NC[idx, idx] <- NC[idx, idx] + ok
 }
 rm(r, ok)
 
@@ -72,8 +75,15 @@ if (nrow(dropped) > 0) cat(nrow(dropped), "of", k, "SNPs dropped for missing LD 
 LDmatrix <- S[keep, keep, drop = FALSE] / W[keep, keep, drop = FALSE]
 diag(LDmatrix) <- 1
 rm(S, W, measured)
+nc <- NC[keep, keep][upper.tri(diag(sum(keep)))]
+rm(NC)
+pairs <- data.table(locus = LOCUS, snps = sum(keep), cohorts = length(cohorts), pairs = length(nc),
+                    pairs_all_cohorts = sum(nc == length(cohorts)), mean_cohorts_per_pair = round(mean(nc), 2))
+cat(sprintf("%.1f%% of %d SNP pairs measured in all %d cohorts\n",
+            100 * pairs$pairs_all_cohorts / pairs$pairs, pairs$pairs, pairs$cohorts))
 
 fwrite(as.data.table(LDmatrix), paste0(LOCUS, ".ld"), sep = " ", col.names = FALSE)
 writeLines(SNP[keep], paste0(LOCUS, ".snp.log"))
 fwrite(dropped, paste0(LOCUS, ".dropped.log"), sep = "\t")
 fwrite(data.table(file = matfiles, neff = round(neffvec, 1)), paste0(LOCUS, ".samples.log"), sep = "\t")
+fwrite(pairs, paste0(LOCUS, ".pairs.log"), sep = "\t")
