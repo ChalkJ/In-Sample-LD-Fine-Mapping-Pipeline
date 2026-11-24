@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --mem=8G
+#SBATCH --mem=16G  # regularise_ld.R eigen of the largest loci (~10k SNPs)
 #SBATCH --time=02:00:00
 #SBATCH --job-name=LD-dosage
 #SBATCH --output=logs/LD_dosage_%A_%a.out
@@ -7,7 +7,7 @@
 #SBATCH --array=1-10%8
 
 # One array task per locus (row of loci_input.txt): per-cohort LD from dosages
-# (make_dataset_ld.sh), merged across cohorts (LDmerge_v2.R) -> output/ld/<locus>.*
+# (make_dataset_ld.sh), merged across cohorts (LDmerge_v2.R), made PSD (regularise_ld.R) -> output/ld/<locus>.*
 # Usage: sbatch --array=1-<n_loci> run_ld_pipeline.sh <phenotype> [--dataset-config=<path>]
 # (04_finalize_loci_and_launch_ld.sh submits this with the right array size.)
 module load 2025
@@ -70,8 +70,9 @@ Rscript --vanilla LDmerge_v2.R "$locus"
 
 # Copy as .tmp and rename with the matrix last, so a killed job never leaves outputs the skip check accepts.
 gzip -9 "$locus.ld"
+Rscript --vanilla "$SCRIPT_DIR/regularise_ld.R" "$locus.ld.gz"   # -> PSD .ld.gz, raw kept as .ld_raw.gz
 echo "$region" > "$locus.region"
-files=("$locus.snp.log" "$locus.samples.log" "$locus.dropped.log" "$locus.pairs.log" "$locus.region" "$locus.ld.gz")
+files=("$locus.snp.log" "$locus.samples.log" "$locus.dropped.log" "$locus.pairs.log" "$locus.psd.log" "$locus.ld_raw.gz" "$locus.region" "$locus.ld.gz")
 for f in "${files[@]}"; do cp "$f" "$OUTDIR/$f.tmp"; done
 for f in "${files[@]}"; do mv "$OUTDIR/$f.tmp" "$OUTDIR/$f"; done
 echo "Locus $locus complete."

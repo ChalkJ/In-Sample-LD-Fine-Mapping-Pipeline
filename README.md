@@ -48,7 +48,7 @@ Software: plink2 (a build from January 2024 or later, for `--r-unphased`) at
 | 02 | `02_make_loci_report.sh` | Locus bounds = index SNP plus its clumped SNPs → `clump/loci_report.txt`. |
 | 03 | `03_make_chunk_lookup.sh` | Drops MHC loci (chr6:25–34 Mb, listed in `clump/mhc_excluded_loci.txt`), merges overlapping loci, numbers them (`loci_input.txt`) and lists every dosage chunk each overlaps (`chunk_lookup.txt`). |
 | 04 | `04_finalize_loci_and_launch_ld.sh` | Runs 02 and 03, submits the LD array (one task per locus) and 05. |
-| LD | `run_ld_pipeline.sh` → `make_dataset_ld.sh`, `LDmerge_v2.R` | Per cohort: imports the locus's dosage chunks, sets REF to GWAS A2, excludes variants whose alleles don't match the GWAS, checks positions match the sumstats (genome build), computes square signed r from dosages (`plink2 --r-unphased square ref-based`). Merges cohorts by SNP ID with Neff weights; SNPs whose LD wasn't measured are dropped (`<locus>.dropped.log`), never set to 0. |
+| LD | `run_ld_pipeline.sh` → `make_dataset_ld.sh`, `LDmerge_v2.R` | Per cohort: imports the locus's dosage chunks, sets REF to GWAS A2, excludes variants whose alleles don't match the GWAS, checks positions match the sumstats (genome build), computes square signed r from dosages (`plink2 --r-unphased square ref-based`). Merges cohorts by SNP ID with Neff weights; SNPs whose LD wasn't measured are dropped (`<locus>.dropped.log`), never set to 0. The merged matrix is made PSD by eigenvalue clipping (`regularise_ld.R`; before/after in `<locus>.psd.log`, unregularised matrix kept as `<locus>.ld_raw.gz`). |
 | 05 | `05_run_finemapping.sh` → `run_finemapping.R` | SuSiE and/or FINEMAP per locus (`finemap_config.R`), N per locus = median of 2 × `Neff_half`, adaptive rerun at L/k = 10 for saturated loci. Writes `finemapping_<pheno>_summary.tsv`; failed loci go to `finemapping_<pheno>_failed_loci.txt` and the job exits non-zero (reports still run). |
 | 06 | `06_generate_reports.sh` → `generate_reports.R` | `results/all_snps_<pheno>.tsv` (sumstats + PIP + credible set per SNP), `results/summary_stats_<pheno>.tsv`, and per-locus PIP scatter and LD heatmap PNGs. |
 
@@ -68,7 +68,7 @@ were built. To use your own locus list, put it in place as `loci_input.txt`
 daner_<pheno>_qc.gz, qc_sumstats_report.txt       QC
 clump/chr<N>.clumps, clump/loci_report.txt        01, 02
 loci_input.txt, chunk_lookup.txt                  03
-output/ld/<locus>.{ld.gz,snp.log,samples.log,dropped.log,region}   LD (matrix rows/cols in snp.log order)
+output/ld/<locus>.{ld.gz,ld_raw.gz,snp.log,samples.log,dropped.log,pairs.log,psd.log,region}   LD (matrix rows/cols in snp.log order)
 susie/<locus>.susie_l<L>.rds                      05
 finemap/<locus>/<locus>.{z,ld,snp,config,cred*,log_sss,k}          05 (.k = FINEMAP k on disk)
 finemapping_<pheno>_summary.tsv                   05
