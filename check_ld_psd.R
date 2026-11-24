@@ -7,7 +7,8 @@ files <- unlist(lapply(commandArgs(trailingOnly = TRUE), list.files, pattern = "
 if (!length(files)) stop("no .ld.gz files found")
 
 res <- rbindlist(lapply(files, function(f) {
-  R <- as.matrix(fread(cmd = paste("gzip -dc", shQuote(f)), header = FALSE))
+  message(f)
+  R <-as.matrix(fread(cmd = paste("gzip -dc", shQuote(f)), header = FALSE))
   ev <- eigen(R, symmetric = TRUE, only.values = TRUE)$values
   data.table(file = f, snps = nrow(R), min_eigen = min(ev), n_negative = sum(ev < -1e-8),
              max_asym = max(abs(R - t(R))))
