@@ -1,12 +1,12 @@
 #!/bin/bash
-#SBATCH --mem=16G  # regularise_ld.R eigen of the largest loci (~10k SNPs)
+#SBATCH --mem=16G
 #SBATCH --time=02:00:00
 #SBATCH --job-name=LD-dosage
 #SBATCH --output=logs/LD_dosage_%A_%a.out
 #SBATCH --error=logs/LD_dosage_%A_%a.err
 #SBATCH --array=1-10%8
 
-# One array task per locus (row of loci_input.txt): per-cohort LD from dosages
+# One array task per locus (row of loci_input.txt): per-cohort LD from dosages (16G: eigen of ~10k-SNP loci)
 # (make_dataset_ld.sh), merged across cohorts (LDmerge_v2.R), made PSD (regularise_ld.R) -> output/ld/<locus>.*
 # Usage: sbatch --array=1-<n_loci> run_ld_pipeline.sh <phenotype> [--dataset-config=<path>]
 # (04_finalize_loci_and_launch_ld.sh submits this with the right array size.)
