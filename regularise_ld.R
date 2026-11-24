@@ -2,7 +2,7 @@
 # Averaging each SNP pair over a different set of cohorts (LDmerge_v2.R) can give negative eigenvalues.
 # Fix: eigenvalue clipping -- negative eigenvalues set to 0, R rebuilt, diagonal rescaled to 1.
 # Usage: Rscript regularise_ld.R <locus.ld.gz | ld_dir> [...]
-# The unregularised matrix is kept as <locus>.ld_raw.gz and always re-read from there, so reruns are safe.
+# The unregularised matrix is kept as <locus>.ld_raw.gz and read from there; loci with a .psd.log are skipped.
 # Writes <locus>.psd.log: smallest eigenvalue before/after and how much r changed.
 suppressPackageStartupMessages(library(data.table))
 
@@ -14,6 +14,7 @@ if (!length(files)) stop("no <locus>.ld.gz files given")
 
 for (f in files) {
   raw <- sub("\\.ld\\.gz$", ".ld_raw.gz", f)
+  if (file.exists(raw) && file.exists(sub("\\.ld\\.gz$", ".psd.log", f))) next  # done (psd.log is written last)
   if (!file.exists(raw)) file.rename(f, raw)
   R <- as.matrix(fread(cmd = paste("gzip -dc", shQuote(raw)), header = FALSE))
   e <- eigen(R, symmetric = TRUE)
